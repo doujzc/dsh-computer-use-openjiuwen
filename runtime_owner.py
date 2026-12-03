@@ -256,6 +256,9 @@ foreach ($row in @(Get-CimInstance Win32_Process -Filter "Name = 'python.exe'"))
         if (Get-Process -Id $row.ProcessId -ErrorAction SilentlyContinue) { throw }
     } finally { $proc.Dispose() }
 }
+# A process that exited after enumeration is already clean. A silent
+# Get-Process miss can otherwise become PowerShell -Command's exit status.
+exit 0
 '''
     # PowerShell 7 hosts export a different module search path. Load the
     # Windows PowerShell CIM cmdlets supplied with the OS executable above.
