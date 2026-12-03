@@ -1,0 +1,55 @@
+name: Build pinned SDK runtimes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: darwin-arm64
+          - os: windows-2022
+            target: win32-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build and smoke-test dependencies
+        run: python -m pip install --only-binary=:all: setuptools==84.2.1 wheel==0.48.0 "mcp>=1.30,<2" "pillow>=12.3,<13" "regex>=2024.11.6"
+      - name: Install upstream's Rust toolchain
+        run: rustup toolchain install 1.85.1 --profile minimal
+      - name: Build the pinned SDK
+        run: python scripts/build_runtime.py
+      - name: Smoke-test the packaged driver, read engine and MCP
+        shell: bash
+        run: python test/runtime_asset.py dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
+  manifest:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sdk-*
+          merge-multiple: true
+          path: dist
+      - name: Record checksums of both verified archives for publication
+        run: python scripts/lock_runtime.py dist --output dist/runtime-release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate
+          path: dist/
+          if-no-files-found: error

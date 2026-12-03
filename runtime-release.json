@@ -1,0 +1,11 @@
+{
+  "repository": "https://gitcode.com/openJiuwen/computer-use.git",
+  "branch": "develop",
+  "commit": "49d06e277d0cd0a2dfad8be67909285e927238d0",
+  "releaseRepository": "doujzc/dsh-computer-use-openjiuwen",
+  "tag": "sdk-49d06e277d0c",
+  "assets": {
+    "darwin-arm64": { "name": "sdk-49d06e277d0c-darwin-arm64-cp312.zip", "sha256": "975873726dc820f6f32d6dbbcc8e0aea45fa88c2b4372c27d8f0554cef497fbb" },
+    "win32-x64": { "name": "sdk-49d06e277d0c-win32-x64-cp312.zip", "sha256": "2659bb65f3753f3a9ad16a94622c4900742b5dc78677552acdb14bc5edeaaf8d" }
+  }
+}
