@@ -257,8 +257,12 @@ foreach ($row in @(Get-CimInstance Win32_Process -Filter "Name = 'python.exe'"))
     } finally { $proc.Dispose() }
 }
 '''
+    # PowerShell 7 hosts export a different module search path. Load the
+    # Windows PowerShell CIM cmdlets supplied with the OS executable above.
+    env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
+    env["DSH_LEGACY_RELEASES"] = str(releases)
     subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", script],
-                   env=dict(os.environ, DSH_LEGACY_RELEASES=str(releases)), check=True, timeout=15)
+                   env=env, check=True, timeout=15)
 
 
 def clean(root, tokens):
