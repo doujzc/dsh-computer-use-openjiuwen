@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { createMcpToolDefinition } from '@deepseek-ai/dsh-mcp-client'
 import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
 import catalog from './builtin-tools.json' with { type: 'json' }
+import pin from './runtime-release.json' with { type: 'json' }
 import { compiler, invokeModel, textResult } from './compile.js'
 import { loadConfig, publicConfig, saveConfig } from './decisions.js'
 import { runDiagnostics } from './health.js'
@@ -72,8 +73,15 @@ export function apply(ctx) {
     })
   }
 
+  function needsBuiltin() {
+    if (!active) return true
+    if (active.mode !== 'builtin') return false
+    const asset = pin.assets[process.platform + '-' + process.arch]
+    return active.commit !== pin.commit || (asset && active.fingerprint !== asset.sha256)
+  }
+
   async function ready(signal) {
-    if (!active) await waitFor(installer.pending ?? install({ source: 'builtin', firstUse: true }), signal)
+    if (needsBuiltin()) await waitFor(installer.pending ?? install({ source: 'builtin', firstUse: true }), signal)
     let barrier
     do { barrier = transition; await waitFor(barrier, signal) } while (barrier !== transition)
     signal?.throwIfAborted()
@@ -82,7 +90,7 @@ export function apply(ctx) {
   }
 
   function registerTools() {
-    const sourceTools = active?.tools ?? catalog
+    const sourceTools = needsBuiltin() ? catalog : active.tools
     const compileEnabled = Boolean(supported.compile && prefs.enabled)
     const nextSignature = JSON.stringify([sourceTools.map(t => [t.name, t.description, t.inputSchema, t.outputSchema]), compileEnabled])
     if (signature === nextSignature) return

@@ -1,5 +1,4 @@
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -117,8 +116,10 @@ class OwnerTests(unittest.TestCase):
     def test_only_plugin_owned_legacy_orphan_is_reclaimed(self):
         driver = self.root / "releases/build-0123456789ab/os_adapter/macos/.build/parent/computer-use-driver"
         driver.parent.mkdir(parents=True)
-        shutil.copy("/bin/sleep", driver)
-        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", driver], check=True, capture_output=True)
+        # A standalone SDK build is an ordinary user executable. Copying an
+        # Apple platform binary here can preserve different code-signing policy.
+        subprocess.run(["/usr/bin/cc", "-x", "c", "-o", driver, "-"], check=True, text=True,
+                       input="#include <unistd.h>\nint main(void) { sleep(45); return 0; }")
         env = dict(os.environ, COMPUTER_USE_MACOS_DRIVER="parent", COMPUTER_USE_PREVIEW_LOCAL_MEDIA="1")
         # Same installed executable can also be started manually.
         control = subprocess.Popen([driver, "45"])
@@ -129,10 +130,40 @@ class OwnerTests(unittest.TestCase):
                                  driver], env=env, capture_output=True, text=True, check=True)
         pid = int(parent.stdout)
         self.addCleanup(lambda: os.kill(pid, 9) if running(pid) else None)
-        until(lambda: pid in owner.legacy_macos_processes(self.root))
+        until(lambda: any(item[0] == pid and item[1] == 1 for item in owner.processes()))
+        import ctypes
+        path = ctypes.create_string_buffer(4096)
+        ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidpath(pid, path, len(path))
+        _, env_read = owner.darwin_args(pid)
+        markers = [name for name in (b"COMPUTER_USE_PREVIEW_LOCAL_MEDIA=1", b"COMPUTER_USE_MACOS_DRIVER=parent")
+                   if name in env_read]
+        self.assertIn(pid, owner.legacy_macos_processes(self.root),
+                      f"fixture={driver}, kernel image={path.value!r}, launch markers={markers!r}")
         self.cleanup_from_new_host()
         self.assertFalse(running(pid))
         self.assertIsNone(control.poll())
+
+    @unittest.skipUnless(os.name == "nt", "Legacy Windows stdio launch command")
+    def test_legacy_windows_mcp_is_scoped_to_its_managed_build(self):
+        build = self.root / "releases/build-0123456789ab"
+        build.mkdir(parents=True)
+        (build / ".lease").touch()
+        script = self.root / "old plugin/runtime.py"
+        script.parent.mkdir()
+        script.write_text("import time; time.sleep(45)")
+        (script.parent / "package.json").write_text('{"name":"dsh-openjiuwen-computer-use"}')
+        outside = self.root / "other installation/releases/build-0123456789ab"
+        old = subprocess.Popen([sys.executable, "-I", script, "serve", build])
+        other = subprocess.Popen([sys.executable, "-I", script, "serve", outside])
+        try:
+            self.cleanup_from_new_host()
+            old.wait(timeout=5)
+            self.assertIsNone(other.poll())
+        finally:
+            for process in (old, other):
+                if process.poll() is None:
+                    process.kill()
+                process.wait(timeout=5)
 
     @unittest.skipIf(os.name == "nt", "POSIX PID/group reuse")
     def test_stale_group_record_cannot_kill_an_unmarked_process(self):

@@ -203,6 +203,32 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(json.loads(pending.read_text()), installed)
         self.assertEqual((self.home / "sync.log").read_bytes(), log)
 
+    def test_first_use_upgrades_a_changed_builtin_pin_only_after_verification(self):
+        installed = self.sync()
+        previous = {**installed, "mode": "builtin", "fingerprint": "a" * 64}
+        path = self.home / "active.json"
+        runtime.atomic_json(path, previous)
+        # A rebuilt download may carry the same upstream commit and a different archive SHA-256.
+        identity = {key: previous[key] for key in ("mode", "repository", "branch", "commit", "dirty")}
+        identity["fingerprint"] = "b" * 64
+        def install(checkout, python, requirements, run):
+            executable = Path(python)
+            executable.parent.mkdir(parents=True)
+            executable.touch()
+        with patch.object(runtime.runtime_artifact, "release", return_value=(identity, "https://example.invalid/asset")):
+            with (patch.object(runtime.runtime_artifact, "fetch", side_effect=ValueError("invalid SHA")),
+                  self.assertRaisesRegex(ValueError, "invalid SHA")):
+                runtime.install_runtime(self.home, "ensure")
+            self.assertEqual(json.loads(path.read_text()), previous)
+            with (patch.object(runtime.runtime_artifact, "fetch", return_value=[]) as fetch,
+                  patch.object(runtime.runtime_artifact, "install", install)):
+                runtime.install_runtime(self.home, "ensure")
+                upgraded = json.loads(path.read_text())
+                self.assertEqual(upgraded["fingerprint"], identity["fingerprint"])
+                self.assertNotEqual(upgraded["directory"], previous["directory"])
+                runtime.install_runtime(self.home, "ensure")
+                self.assertEqual(fetch.call_count, 1)
+
     def test_checkout_installs_optional_dependencies_declared_by_the_selected_sdk(self):
         (self.source / "pyproject.toml").write_text("[project.optional-dependencies]\ncompile=[]\ndecisions=[]\n")
         self.commit("extras")
@@ -218,7 +244,7 @@ class SyncTest(unittest.TestCase):
         checkout = self.home / "releases" / active["directory"]
         protected = subprocess.check_output(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-             "(Get-Acl -LiteralPath $env:DSH_TEST_CHECKOUT).AreAccessRulesProtected"],
+             "([System.IO.Directory]::GetAccessControl($env:DSH_TEST_CHECKOUT)).AreAccessRulesProtected"],
             env={**os.environ, "DSH_TEST_CHECKOUT": str(checkout)}, text=True,
         )
         self.assertEqual(protected.strip(), "False")

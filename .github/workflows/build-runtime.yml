@@ -23,7 +23,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install build and smoke-test dependencies
-        run: python -m pip install --only-binary=:all: setuptools==84.2.1 wheel==0.48.0 "mcp>=1.30,<2" "pillow>=12.3,<13" "regex>=2024.11.6"
+        run: >-
+          python -m pip install --only-binary=:all: setuptools==84.2.1 wheel==0.48.0 "mcp>=1.30,<2" "pillow>=12.3,<13" "regex>=2024.11.6"
       - name: Install upstream's Rust toolchain
         run: rustup toolchain install 1.85.1 --profile minimal
       - name: Build the pinned SDK

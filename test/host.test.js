@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { setImmediate as tick } from 'node:timers/promises'
 import test from 'node:test'
 import catalog from '../builtin-tools.json' with { type: 'json' }
+import pin from '../runtime-release.json' with { type: 'json' }
 import { apply } from '../host.js'
 import { RuntimeInstaller } from '../runtime-host.js'
 import { Sessions } from '../sessions.js'
@@ -29,7 +30,8 @@ function fixture(t) {
   })
   function activate(mode, directory) {
     const temp = join(root, 'active.tmp')
-    writeFileSync(temp, JSON.stringify({ mode, directory, commit: 'fixture', tools: catalog,
+    writeFileSync(temp, JSON.stringify({ mode, directory, commit: mode === 'builtin' ? pin.commit : 'fixture', tools: catalog,
+      fingerprint: pin.assets[process.platform + '-' + process.arch]?.sha256,
       repository: mode === 'local' ? '/local' : 'public', capabilities: { compile: false, decisions: false } }))
     renameSync(temp, join(root, 'active.json'))
   }

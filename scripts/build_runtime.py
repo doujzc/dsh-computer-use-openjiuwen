@@ -115,7 +115,7 @@ def archive_payload(stage, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release", type=Path, default=ROOT / "runtime-release.json")
-    parser.add_argument("--source", help="Optional local Git repository containing the pinned commit")
+    parser.add_argument("--source", type=Path, help="Optional local Git repository containing the pinned commit")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     parser.add_argument("--scratch", type=Path, help="Parent for temporary build directories")
     args = parser.parse_args()
@@ -123,10 +123,11 @@ def main():
     release = json.loads(args.release.read_text(encoding="utf-8"))
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    repository = str(args.source.expanduser().resolve(strict=True)) if args.source else release["repository"]
     with tempfile.TemporaryDirectory(prefix="dcu-", dir=args.scratch) as temp:
         work = Path(temp).resolve()
         source, stage = work / "s", work / "p"
-        checkout(args.source or release["repository"], release["commit"], source)
+        checkout(repository, release["commit"], source)
         build_payload(source, stage, release, target)
         name = release["assets"][target]["name"]
         with tempfile.TemporaryDirectory(prefix=".pack-", dir=output) as publication:

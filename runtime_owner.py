@@ -162,32 +162,33 @@ def legacy_macos_processes(root):
     releases = root / "releases"
     if not releases.is_dir():
         return []
-    drivers, interpreters, launchers = set(), set(), {}
+    # A running native process may outlive the build directory that supplied it.
+    driver = re.compile(re.escape(os.fsencode(releases)) + rb"/build-[0-9a-f]{12}/os_adapter/macos/\.build/"
+                        rb"(?:parent|(?:[a-zA-Z0-9_.-]+/)?release)/computer-use-driver")
+    interpreters, launchers = set(), {}
     for build in releases.iterdir():
-        if not re.fullmatch("build-[0-9a-f]{12}", build.name) or build.is_symlink():
-            continue
-        for output in ("parent", "release"):
-            driver = build / "os_adapter/macos/.build" / output / "computer-use-driver"
-            drivers.update((os.fsencode(driver), os.fsencode(driver.resolve())))
-        venv = build / ".venv/bin"
-        python = venv / "python"
-        if python.is_file():
-            interpreters.add(os.fsencode(python.resolve()))
-            launchers[os.fsencode(python)] = os.fsencode(venv / "computer-use-mcp")
-    if not drivers:
-        return []
+        if re.fullmatch("build-[0-9a-f]{12}", build.name) and not build.is_symlink():
+            venv = build / ".venv/bin"
+            python = venv / "python"
+            if python.is_file():
+                interpreters.add(os.fsencode(python.resolve()))
+                launchers[os.fsencode(python)] = os.fsencode(venv / "computer-use-mcp")
     image_path = ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidpath
     servers, native = set(), []
-    images = drivers | interpreters
     for pid, parent, _ in processes():
         image = ctypes.create_string_buffer(4096)
-        if image_path(pid, image, len(image)) <= 0 or image.value not in images:
+        if image_path(pid, image, len(image)) <= 0:
+            continue
+        native_driver = None
+        if image.value.endswith(b"/computer-use-driver"):
+            native_driver = driver.fullmatch(os.path.realpath(image.value))
+        if not native_driver and image.value not in interpreters:
             continue
         argv, env = darwin_args(pid)
         if (b"COMPUTER_USE_PREVIEW_LOCAL_MEDIA=1" not in env or b"COMPUTER_USE_MACOS_DRIVER=parent" not in env
                 or any(field.startswith(b"DSH_OPENJIUWEN_OWNER=") for field in env)):
             continue
-        if image.value in drivers:
+        if native_driver:
             native.append((pid, parent))
         elif len(argv) >= 2 and argv[0] in launchers:
             if argv[1] == launchers[argv[0]] or argv[1:3] == [b"-m", b"computer_use_mcp.runtime"]:
@@ -221,24 +222,66 @@ def stop_ticket(root, token):
         pass
 
 
+def stop_legacy_windows(root):
+    # Previous Windows SDKs already place the worker and native driver in a
+    # kill-on-close Job owned by MCP. Recover that owner by its older exact
+    # launch command. A new managed invocation starts runtime_owner.py instead.
+    releases = root / "releases"
+    if not releases.is_dir() or not any(releases.glob("build-*/.lease")):
+        return
+    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    script = r'''$ErrorActionPreference = 'Stop'
+$root = $env:DSH_LEGACY_RELEASES
+$launch = '^\s*(?:"[^"]+"|\S+)\s+-I\s+(?:"(?<script>[^"]+)"|(?<script>\S+))\s+serve\s+(?:"(?<build>[^"]+)"|(?<build>\S+))\s*$'
+foreach ($row in @(Get-CimInstance Win32_Process -Filter "Name = 'python.exe'")) {
+    if ($row.CommandLine -notmatch $launch) { continue }
+    $build = $Matches.build
+    $scriptFile = $Matches.script
+    if ([IO.Path]::GetFileName($scriptFile) -ine 'runtime.py' -or
+        [IO.Path]::GetDirectoryName($build) -ine $root -or
+        [IO.Path]::GetFileName($build) -notmatch '^build-[0-9a-f]{12}$') { continue }
+    $metadata = Join-Path ([IO.Path]::GetDirectoryName($scriptFile)) 'package.json'
+    if (-not [IO.Path]::IsPathRooted($scriptFile) -or -not [IO.File]::Exists($metadata)) { continue }
+    try { $package = Get-Content -Raw -LiteralPath $metadata | ConvertFrom-Json } catch { continue }
+    if ($package.name -cne 'dsh-openjiuwen-computer-use') { continue }
+    $proc = Get-Process -Id $row.ProcessId -ErrorAction SilentlyContinue
+    if ($null -eq $proc) { continue }
+    try {
+        $null = $proc.Handle
+        if ([Math]::Abs(($proc.StartTime - $row.CreationDate).TotalMilliseconds) -lt 1) {
+            $proc.Kill()
+            if (-not $proc.WaitForExit(4000)) { throw "An older SDK server is still stopping." }
+        }
+    } catch {
+        if (Get-Process -Id $row.ProcessId -ErrorAction SilentlyContinue) { throw }
+    } finally { $proc.Dispose() }
+}
+'''
+    subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+                   env=dict(os.environ, DSH_LEGACY_RELEASES=str(releases)), check=True, timeout=15)
+
+
 def clean(root, tokens):
-    if not tokens:
+    whole_install = not tokens
+    if whole_install:
         records = root / TICKETS
         tokens = {file.name.removesuffix(".closing") for file in records.iterdir()} if records.exists() else ()
-        tokens = [token for token in tokens if re.fullmatch(r"[0-9a-f-]{36}", token)]
-        if sys.platform == "darwin":
-            def stop_legacy():
-                pids = legacy_macos_processes(root)
-                for pid in pids:
-                    try:
-                        os.kill(pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                return pids
-
-            wait_for_exit(stop_legacy)
+        tokens = [token for token in tokens if re.fullmatch(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", token)]
     for token in tokens:
         stop_ticket(root, token)
+    if whole_install and sys.platform == "darwin":
+        def stop_legacy():
+            pids = legacy_macos_processes(root)
+            for pid in pids:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            return pids
+
+        wait_for_exit(stop_legacy)
+    elif whole_install and os.name == "nt":
+        stop_legacy_windows(root)
 
 
 def serve(root, token, script, args):

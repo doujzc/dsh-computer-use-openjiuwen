@@ -299,15 +299,19 @@ def install_runtime(root, mode, repository=None, branch=None):
     with (root / "sync.lock").open("a+b") as lock:
         lock_sync(lock, wait=20 * 60 if first_use else 0)
         active = read_json(root / "active.json", {})
+        selected = None
         if first_use:
             directory = active.get("directory")
-            if directory and venv_command(releases / directory, "python").is_file():
+            mode = active.get("mode", "git") if directory else "builtin"
+            if mode == "builtin":
+                selected = runtime_artifact.release()
+            current = directory and venv_command(releases / directory, "python").is_file()
+            if current and (selected is None or same_install(active, selected[0])):
                 progress("current")
                 return
-            mode = active.get("mode", "git") if directory else "builtin"
             repository, branch = active.get("repository"), active.get("branch")
         with (root / "sync.log").open("w", encoding="utf-8") as log:
-            identity, url = select_install(root, mode, repository, branch, log)
+            identity, url = selected or select_install(root, mode, repository, branch, log)
             if reuse_install(root, releases, active, identity, log):
                 return
             # Venv launchers and editable installs embed the final absolute path.

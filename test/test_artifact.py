@@ -61,9 +61,10 @@ class PrebuiltSdkTest(unittest.TestCase):
             archive.writestr(metadata + "RECORD", "")
         def run(args, **options):
             self.assertIn(str(args[0]), [sys.executable, python])
-            with (self.root / "output.log").open("a+") as log:
+            with (self.root / "output.log").open("a", encoding="utf-8") as log:
                 return runtime.run_logged(log, args, cwd=self.checkout, **options)
         artifact.install(self.checkout, python, [wheel.as_uri()], run)
+        self.assertIn(str(self.checkout), (self.root / "output.log").read_bytes().decode("utf-8", errors="replace"))
         result = subprocess.check_output([python, "-I", "-c",
             "import fixture_sdk,fixture_dependency; print(fixture_sdk.VERSION,fixture_dependency.VALUE)"], text=True)
         self.assertEqual(result.strip(), "pinned 3")
