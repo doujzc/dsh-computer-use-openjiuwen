@@ -1,6 +1,6 @@
 {
   "name": "dsh-openjiuwen-computer-use",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Computer Use for DeepSeek Harness with a pinned desktop SDK, live picture-in-picture and developer settings.",
   "type": "module",
   "main": "./host.js",

@@ -1,4 +1,5 @@
 import io
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -52,5 +53,8 @@ class HealthProbeTest(unittest.TestCase):
                 pixels = output.getvalue()
                 command = [sys.executable, '-I', script, fmt]
                 self.assertEqual(subprocess.check_output(command, input=pixels).decode().strip(), '7 × 5')
+                legacy_console = subprocess.check_output([sys.executable, script, fmt], input=pixels,
+                                                          env={**os.environ, 'PYTHONIOENCODING': 'cp1252'})
+                self.assertEqual(legacy_console.decode('utf-8').strip(), '7 × 5')
                 broken = subprocess.run(command, input=pixels[:len(pixels) // 2], capture_output=True)
                 self.assertNotEqual(broken.returncode, 0)

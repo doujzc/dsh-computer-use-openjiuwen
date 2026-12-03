@@ -95,4 +95,4 @@ if __name__ == "__main__":
 
     with Image.open(io.BytesIO(sys.stdin.buffer.read()), formats=[sys.argv[1]]) as image:
         image.load()
-        print(f"{image.width} × {image.height}")
+        sys.stdout.buffer.write(f"{image.width} × {image.height}\n".encode("utf-8"))
