@@ -12,7 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          # The pinned Swift sources use the Xcode 27 concurrency importer.
+          - os: xcode-27
             target: darwin-arm64
           - os: windows-2022
             target: win32-x64
