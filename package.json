@@ -33,7 +33,7 @@
     "locale/*.json"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js && uv run --no-project --python 3.12 python -m unittest discover -s test"
+    "test": "node --test test/*.test.js && uv run --isolated --python 3.12 --with \"pillow>=12.3,<13\" python -m unittest discover -s test"
   },
   "dsh": {
     "bundle": {
