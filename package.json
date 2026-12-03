@@ -1,0 +1,74 @@
+{
+  "name": "dsh-openjiuwen-computer-use",
+  "version": "0.4.0",
+  "description": "Computer Use for DeepSeek Harness with a pinned desktop SDK, live picture-in-picture and developer settings.",
+  "type": "module",
+  "main": "./host.js",
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "host.js",
+    "sessions.js",
+    "runtime-host.js",
+    "health.js",
+    "health_probe.py",
+    "decisions.js",
+    "compile.js",
+    "compile_bridge.py",
+    "preview.js",
+    "client.js",
+    "runtime*.py",
+    "probe.py",
+    "macos_worker/sitecustomize.py",
+    "runtime-release.json",
+    "builtin-tools.json",
+    "cordis.patch.yml",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "licenses/",
+    "locale/*.json"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js && uv run --no-project --python 3.12 python -m unittest discover -s test"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "darwin",
+        "win32"
+      ]
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.2.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-mcp-client": ">=0.2.2-rc.5 <0.3.0",
+    "@deepseek-ai/dsh-subprocess": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/doujzc/dsh-computer-use-openjiuwen.git"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "license": "MIT"
+}
