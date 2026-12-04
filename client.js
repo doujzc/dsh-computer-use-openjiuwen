@@ -12,14 +12,13 @@ window.__ModuleLoader__.load({
     const panelId = 'openjiuwen-computer-use-debug'
     const base = 'api/openjiuwen-computer-use/'
     const publicSource = { repository: 'https://github.com/openjiuwen-ai/computer-use.git', branch: 'develop' }
-    const developmentRepository = 'https://gitcode.com/xutuo/computer-use.git'
     const buildSteps = ['fetch', 'install', 'build', 'verify']
     const copy = {
       en: {
         compileOn: 'Enable Compile', packages: 'Compiled packages', refreshPackages: 'Refresh', noPackages: 'No published methods',
         sourceTitle: 'Install from source', sourceScope: 'The installed SDK is used in every conversation.',
         sourceType: 'Source', git: 'Git repository', local: 'Local working tree', path: 'Working tree path', localHint: 'Includes current uncommitted changes.',
-        preset: 'Development branches', checkBusy: 'Checking source…',
+        checkBusy: 'Checking source…',
         installSource: 'Sync and update', restore: 'Restore bundled SDK', restoring: 'Restoring…',
         runtime: 'Active SDK', firstUse: 'The bundled SDK is prepared on first use.', builtin: 'Bundled SDK',
         commit: 'Commit', fingerprint: 'Source fingerprint', dirty: 'Includes uncommitted changes',
@@ -56,7 +55,7 @@ window.__ModuleLoader__.load({
         compileOn: '启用 Compile', packages: '已编译的包', refreshPackages: '刷新', noPackages: '暂无已发布方法',
         sourceTitle: '从源码安装', sourceScope: '安装后，所有对话都会使用这个 SDK。',
         sourceType: '源码来源', git: 'Git 仓库', local: '本地工作树', path: '工作树路径', localHint: '使用当前工作树，包含未提交修改。',
-        preset: '开发分支', checkBusy: '正在检查源码…',
+        checkBusy: '正在检查源码…',
         installSource: '同步并更新', restore: '还原内置版本', restoring: '正在还原…',
         runtime: '当前生效的 SDK', firstUse: '首次调用时自动准备内置 SDK。', builtin: '内置 SDK',
         commit: '提交', fingerprint: '源码指纹', dirty: '包含未提交修改',
@@ -102,8 +101,7 @@ window.__ModuleLoader__.load({
       .ojcu-section { padding: 16px 0; border-top: 1px solid var(--dsw-alias-border-l4); }
       .ojcu-body { padding-bottom: 4px; gap: 0; }
       .ojcu-controls { padding: 0; margin: 0; border: 0; }
-      .ojcu-actions, .ojcu-presets, .ojcu-reset, .ojcu-statushead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-      .ojcu-presets { gap: 6px 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+      .ojcu-actions, .ojcu-reset, .ojcu-statushead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
       .ojcu-statushead { justify-content: space-between; }
       .ojcu h4, .ojcu h5 { margin: 0; font: inherit; font-weight: 600; }
       .ojcu h4 { font-size: 15px; }
@@ -580,12 +578,9 @@ window.__ModuleLoader__.load({
           h('fieldset', { disabled: busy, className: 'ojcu-controls' },
             h('label', null, t('sourceType'), h('select', { name: 'source', value: form.source, onChange: e => update({ source: e.target.value }) },
               h('option', { value: 'git' }, t('git')), h('option', { value: 'local' }, t('local')))),
-            local ? h(React.Fragment, null, field('path'), h('span', { className: 'ojcu-meta' }, t('localHint'))) : h(React.Fragment, null,
-              h('div', { className: 'ojcu-fields' }, field('repository'), field('branch', h(IconBranchOutlineRegular, { size: 14 }))),
-              h('div', { className: 'ojcu-presets' }, h('span', null, t('preset')),
-                [['Decisions', 'decisions'], ['Compile', 'codex/compile']].map(([name, branch]) =>
-                  h(Button, { key: name, type: 'button', size: 'sm', variant: 'outline',
-                    onClick: () => update({ repository: developmentRepository, branch }) }, name)))),
+            local
+              ? h(React.Fragment, null, field('path'), h('span', { className: 'ojcu-meta' }, t('localHint')))
+              : h('div', { className: 'ojcu-fields' }, field('repository'), field('branch', h(IconBranchOutlineRegular, { size: 14 }))),
             h('div', { className: 'ojcu-actions' },
               h(Button, { type: 'submit', variant: 'primary', disabled: !complete || busy,
                 icon: h(IconRefreshOutlineRegular, { size: 16 }) },

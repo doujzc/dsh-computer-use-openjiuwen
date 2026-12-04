@@ -13,7 +13,7 @@
 也可使用桌面版随附的 DSH CLI 安装。首次打开桌面版以初始化配置，退出桌面版后运行以下命令，再重新打开。
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0.4.2.tgz
+dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0.4.3.tgz
 ```
 
 ## 对话画中画

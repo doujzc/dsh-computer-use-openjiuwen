@@ -119,20 +119,27 @@ test('checking a local working tree, installing it, and restoring the pinned SDK
   assert.ok(!ui.doc.body.textContent.includes(active.fingerprint))
 })
 
-test('branch presets edit the Git form and advanced features follow active runtime capabilities', async t => {
+test('the Git form accepts a manually entered repository and branch without development shortcuts', async t => {
+  const ui = await settings(t, { routes: { check: () => ({ comparison: 'available' }) } })
+  await ui.disclosure('Debug')
+  assert.ok(!ui.label('span', 'Development branches'), 'unexpected development branches label')
+  assert.ok(!ui.button('Decisions'), 'unexpected Decisions branch shortcut')
+  assert.ok(!ui.button('Compile'), 'unexpected Compile branch shortcut')
+  const repo = 'https://example.org/team/sdk.git'
+  await ui.change('repository', repo)
+  await ui.change('branch', 'feature/custom')
+  await ui.click(ui.button('Check for updates'))
+  assert.deepEqual(ui.calls.at(-1), { route: 'check', body: { source: 'git', repository: repo, branch: 'feature/custom' } })
+})
+
+test('advanced features follow active runtime capabilities', async t => {
   const initial = { supported: true, enabled: false, provider: 'chat', endpoint: 'https://example.org/m', model: 'm', hasKey: true }
   const prefs = { supported: true, enabled: true, hidden: [], packages: [] }
   const ui = await settings(t, { status: { decisions: initial, compile: prefs }, routes: {
     decisions: body => ({ ...initial, ...body, hasKey: true }),
     compile: body => body.action === 'list' ? [{ program_id: 'mail.open', version: '12345678', when_to_use: 'Open mail' }] : prefs,
-    check: () => ({ comparison: 'available', commit: 'b'.repeat(40) }),
   } })
   await ui.disclosure('Debug')
-  await ui.click(ui.button('Decisions'))
-  await ui.click(ui.button('Check for updates'))
-  assert.deepEqual(ui.calls.at(-1).body, { source: 'git', repository: 'https://gitcode.com/xutuo/computer-use.git', branch: 'decisions' })
-  await ui.click(ui.button('Compile'))
-  assert.equal(ui.doc.querySelector('[name=branch]').value, 'codex/compile')
   await ui.click(ui.button('Save model settings'))
   assert.deepEqual(ui.calls.at(-1).body, { enabled: false, provider: 'chat', endpoint: initial.endpoint, model: 'm' })
   await ui.disclosure('Compiled packages')
