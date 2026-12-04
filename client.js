@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
     const packageName = 'dsh-openjiuwen-computer-use'
     const panelId = 'openjiuwen-computer-use-debug'
     const base = 'api/openjiuwen-computer-use/'
-    const publicSource = { repository: 'https://gitcode.com/openJiuwen/computer-use.git', branch: 'develop' }
+    const publicSource = { repository: 'https://github.com/openjiuwen-ai/computer-use.git', branch: 'develop' }
     const developmentRepository = 'https://gitcode.com/xutuo/computer-use.git'
     const buildSteps = ['fetch', 'install', 'build', 'verify']
     const copy = {

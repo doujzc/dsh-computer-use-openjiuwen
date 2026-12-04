@@ -32,15 +32,44 @@ function fixture(t) {
     const temp = join(root, 'active.tmp')
     writeFileSync(temp, JSON.stringify({ mode, directory, commit: mode === 'builtin' ? pin.commit : 'fixture', tools: catalog,
       fingerprint: pin.assets[process.platform + '-' + process.arch]?.sha256,
-      repository: mode === 'local' ? '/local' : 'public', capabilities: { compile: false, decisions: false } }))
+      repository: mode === 'local' ? '/local' : pin.repository, capabilities: { compile: false, decisions: false } }))
     renameSync(temp, join(root, 'active.json'))
   }
   const post = (name, data) => routes.get(name)(new Request('http://localhost/' + name, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   }))
   const call = (signal, id = 'chat') => tools.get('computer_use').execute({ code: 'print(1)' }, { signal, agent: { session: { id } } })
-  return { root, tools, post, call, activate }
+  const status = async () => (await routes.get('status')()).json()
+  return { root, tools, post, call, activate, status }
 }
+
+test('Debug defaults to the public GitHub develop branch and remembers an explicit Git source', async t => {
+  const f = fixture(t)
+  assert.deepEqual((await f.status()).settings, {
+    source: 'git', repository: 'https://github.com/openjiuwen-ai/computer-use.git', branch: 'develop',
+  })
+  const saved = { repository: 'https://example.org/team/sdk.git', branch: 'feature' }
+  writeFileSync(join(f.root, 'settings.json'), JSON.stringify(saved))
+  assert.deepEqual((await f.status()).settings, { ...saved, source: 'git' })
+})
+
+test('checking the public GitHub branch compares its tip with the pinned SDK commit', async t => {
+  const f = fixture(t)
+  t.mock.method(RuntimeInstaller.prototype, 'start', async (_settings, installed) => {
+    f.activate('builtin', 'fixed')
+    await installed()
+  })
+  t.mock.method(Sessions.prototype, 'call', async () => ({ content: [] }))
+  await f.call(new AbortController().signal)
+  let commit = pin.commit
+  t.mock.method(RuntimeInstaller.prototype, 'check', async ({ repository, branch }) => ({ repository, branch, commit }))
+  const source = { source: 'git', repository: 'https://github.com/openjiuwen-ai/computer-use.git', branch: 'develop' }
+  const comparison = async settings => (await (await f.post('check', settings)).json()).comparison
+  assert.equal(await comparison(source), 'current')
+  assert.equal(await comparison({ ...source, repository: 'https://example.org/team/sdk.git' }), 'differentSource')
+  commit = 'f'.repeat(40)
+  assert.equal(await comparison(source), 'available')
+})
 
 test('a clean install exposes the pinned SDK to the model and shares first-use preparation across chats', async t => {
   const f = fixture(t)

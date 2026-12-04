@@ -16,7 +16,7 @@ import { Sessions, checkoutPython, runtimeScript } from './sessions.js'
 
 export const name = 'openjiuwen-computer-use'
 export const inject = ['tools']
-const defaults = { source: 'git', repository: 'https://gitcode.com/openJiuwen/computer-use.git', branch: 'develop' }
+const defaults = { source: 'git', repository: 'https://github.com/openjiuwen-ai/computer-use.git', branch: 'develop' }
 const route = '/api/openjiuwen-computer-use'
 const standalone = Symbol('standalone')
 const execute = promisify(execFile)
@@ -208,8 +208,9 @@ export function apply(ctx) {
     post('check', async (body, signal) => {
       const settings = sourceSettings(body)
       const tip = await installer.check(settings, signal)
+      const bundledUpstream = active?.mode === 'builtin' && active.repository === pin.repository && tip.repository === defaults.repository
       const same = active && (settings.source === 'local' ? active.mode === 'local' && active.repository === tip.repository
-        : active.mode !== 'local' && active.repository === tip.repository)
+        : active.mode !== 'local' && (active.repository === tip.repository || bundledUpstream))
       const current = same && (settings.source === 'local' ? active.fingerprint === tip.fingerprint : active.commit === tip.commit)
       return Response.json({ ...tip, comparison: !active ? 'uninstalled' : !same ? 'differentSource' : current ? 'current' : 'available' })
     })

@@ -83,6 +83,17 @@ test('Debug stays collapsed and only reads status when opened, including on a Co
   assert.ok(ui.doc.querySelector('dd')?.textContent)
 })
 
+test('switching from a saved local source to Git fills and checks the public GitHub develop branch', async t => {
+  const ui = await settings(t, { status: { settings: { source: 'local', path: '/work/sdk' } },
+    routes: { check: () => ({ comparison: 'available' }) } })
+  await ui.disclosure('Debug')
+  await ui.change('source', 'git')
+  assert.equal(ui.doc.querySelector('[name=repository]').value, 'https://github.com/openjiuwen-ai/computer-use.git')
+  assert.equal(ui.doc.querySelector('[name=branch]').value, 'develop')
+  await ui.click(ui.button('Check for updates'))
+  assert.deepEqual(ui.calls.at(-1).body, { source: 'git', repository: 'https://github.com/openjiuwen-ai/computer-use.git', branch: 'develop' })
+})
+
 test('checking a local working tree, installing it, and restoring the pinned SDK use separate explicit actions', async t => {
   const local = { source: 'local', path: '/work/my copy' }
   const active = { ...builtin, mode: 'local', repository: local.path, commit: null, branch: null,

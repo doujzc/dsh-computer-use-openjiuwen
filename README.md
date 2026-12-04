@@ -13,7 +13,7 @@
 也可使用桌面版随附的 DSH CLI 安装。首次打开桌面版以初始化配置，退出桌面版后运行以下命令，再重新打开。
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0.4.1.tgz
+dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0.4.2.tgz
 ```
 
 ## 对话画中画
@@ -26,7 +26,7 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0
 
 | 功能 | 使用方式 |
 | --- | --- |
-| 从 Git 安装 | 输入仓库地址和分支。**检查更新** 比较分支提交，**同步并更新** 构建并验证后切换。 |
+| 从 Git 安装 | 默认使用 GitHub 公共仓 `openjiuwen-ai/computer-use` 的 `develop` 分支，也可填写其他仓库和分支。**检查更新** 比较分支提交，**同步并更新** 构建并验证后切换。 |
 | 从本地安装 | 输入 SDK 源码目录。安装使用当前文件内容，包括 Git 工作树中已修改和新增的源码。可再次检查和安装本地改动。 |
 | 查看与还原 | 源码区域下方显示生效来源、提交或本地内容指纹、实际驱动和构建进度。**还原内置版本** 使所有对话重新使用该插件锁定的发行版。切换后会话会从新的 Python 命名空间开始。现有开发版插件升级后可从此处还原。 |
 | 权限和自检 | 检查 macOS 权限或 Windows 桌面可用性。运行自检可分别查看 MCP、无障碍、真实截图和实时预览结果。 |
