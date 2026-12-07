@@ -189,3 +189,56 @@ class Records(unittest.TestCase):
         window.refresh(force=True)
         self.assertFalse(window.rows)
         self.assertNotIn(str(window.detail_frame), list(map(str, window.pane.panes())))
+
+    def test_new_live_call_follows_across_chats_and_manual_selection_stays_pinned(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        window = Window(root, self.history, "zh")
+        window.refresh(force=True)
+        self.assertIn("c", window.rows)
+
+        def call(name):
+            with self.db:
+                self.db.execute(
+                    "INSERT INTO calls(id,session,started,state,pid) VALUES(?,?,2,'running',1)", (name, name)
+                )
+            window.refresh()
+
+        call("second")
+        self.assertIn("second", window.rows)
+        self.assertNotIn("c", window.rows)
+        window.combo.current(window.session_ids.index("chat"))
+        window.change_session()
+        call("third")
+        self.assertIn("c", window.rows)
+        window.combo.current(window.session_ids.index(None))
+        window.change_session()
+        self.assertIn("third", window.rows)
+        window.follow.set(False)
+        call("fourth")
+        self.assertIn("third", window.rows)
+        window.go_latest()
+        self.assertIn("fourth", window.rows)
+
+    def test_open_from_empty_chat_waits_for_input_and_history_backfill_does_not_replace_it(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        window = Window(root, self.history, "zh")
+        window.show("fresh")
+        self.assertEqual(window.selected_session, "fresh")
+        self.assertEqual(window.rows, {})
+        with self.db:
+            self.db.execute("INSERT INTO calls(id,session,started,state) VALUES('old','other',2,'returned')")
+        window.refresh()
+        self.assertEqual(window.selected_session, "fresh")
+        with self.db:
+            self.db.execute("INSERT INTO calls(id,session,started,state,pid) VALUES('a','fresh',3,'running',1)")
+        window.refresh()
+        self.assertIn("a", window.rows)
+        with self.db:
+            self.db.execute(
+                "INSERT INTO calls(id,session,started,state,pid) VALUES('b','another',4,'running',1)"
+            )
+        window.refresh()
+        self.assertIn("b", window.rows)

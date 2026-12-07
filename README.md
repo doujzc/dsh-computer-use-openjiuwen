@@ -13,7 +13,7 @@
 也可使用桌面版随附的 DSH CLI 安装。首次打开桌面版以初始化配置，退出桌面版后运行以下命令，再重新打开。
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0.5.0.tgz
+dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0.5.1.tgz
 ```
 
 ## 对话画中画
@@ -26,7 +26,7 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0
 
 | 功能 | 使用方式 |
 | --- | --- |
-| 操作监控台 | 点击 **打开操作监控台**，在独立窗口中按会话查看 `computer_use` 的历史和实时操作。可筛选主 Agent 或 Decisions，选中一行查看提交的代码、目标、选择和回执。向上滚动可停留在历史位置，点击 **回到最新** 恢复跟随。 |
+| 操作监控台 | 点击 **打开操作监控台** 查看当前会话的 `computer_use` 操作。新会话在首次调用前显示等待。会话选择器默认 **自动**，会跟随最新调用；手动选择会话可固定查看。可筛选主 Agent 或 Decisions，点选操作可查看代码、目标、选择和回执。 |
 | 从 Git 安装 | 默认使用 GitHub 公共仓 `openjiuwen-ai/computer-use` 的 `develop` 分支，也可填写其他仓库和分支。**检查更新** 比较分支提交，**同步并更新** 构建并验证后切换。 |
 | 从本地安装 | 输入 SDK 源码目录。安装使用当前文件内容，包括 Git 工作树中已修改和新增的源码。可再次检查和安装本地改动。 |
 | 查看与还原 | 源码区域下方显示生效来源、提交或本地内容指纹、实际驱动和构建进度。**还原内置版本** 使所有对话重新使用该插件锁定的发行版。切换后会话会从新的 Python 命名空间开始。现有开发版插件升级后可从此处还原。 |

@@ -13,6 +13,7 @@ from tkinter import ttk
 EN = {
     "title": "Computer Use · Operation monitor",
     "session": "Conversation",
+    "auto_session": "Auto",
     "all": "All",
     "main": "Main agent",
     "dec": "Decisions",
@@ -55,6 +56,7 @@ EN = {
 ZH = {
     "title": "Computer Use · 操作监控台",
     "session": "会话",
+    "auto_session": "自动",
     "all": "全部",
     "main": "主 Agent",
     "dec": "Decisions",
@@ -127,7 +129,13 @@ class History:
         return self.db.execute("""SELECT s.session,coalesce(t.title,c.title) AS title FROM
             (SELECT DISTINCT session FROM calls) s JOIN calls c ON c.rowid=(
             SELECT rowid FROM calls WHERE session=s.session ORDER BY started DESC,rowid DESC LIMIT 1)
-            LEFT JOIN titles t ON t.session=s.session ORDER BY c.started DESC""").fetchall()
+            LEFT JOIN titles t ON t.session=s.session ORDER BY c.started DESC,c.rowid DESC""").fetchall()
+
+    def latest_live_call(self):
+        row = self.db.execute(
+            "SELECT id FROM calls WHERE pid IS NOT NULL ORDER BY started DESC,rowid DESC LIMIT 1"
+        ).fetchone()
+        return row["id"] if row else None
 
     def rows(self, session, actor, limit, oldest=None):
         if oldest:
@@ -204,7 +212,8 @@ class Window:
     def __init__(self, root, history, language):
         self.root, self.history = root, history
         self.words = ZH if language == "zh" else EN
-        self.selected_session, self.requested_session = None, None
+        self.selected_session = self.pinned_session = None
+        self.opened_session = self.live_call_at_open = None
         self.limit, self.version, self.rows = 60, None, {}
         self.view_key = None
         self.session_ids, self.messages = [], queue.SimpleQueue()
@@ -287,15 +296,20 @@ class Window:
         return self.words.get(key, key.replace("_", " ").capitalize())
 
     def show(self, session=None):
-        self.requested_session = session
+        if session:
+            self.pinned_session = None
+            self.opened_session = session
+            self.live_call_at_open = self.history.latest_live_call()
+            self.follow.set(True)
+            self.limit = 60
         self.refresh(force=True)
         self.root.deiconify()
         self.root.lift()
         self.root.focus_force()
 
     def change_session(self, _event=None):
-        self.selected_session = self.session_ids[self.combo.current()]
-        self.requested_session = None
+        self.pinned_session = self.session_ids[self.combo.current()]
+        self.opened_session = None
         self.limit = 60
         self.follow.set(True)
         self.unseen.clear()
@@ -330,7 +344,7 @@ class Window:
         self.follow.set(True)
         self.unseen.clear()
         self.jump.grid_remove()
-        self.tree.yview_moveto(1)
+        self.refresh(force=True)
 
     def visible_ids(self, parent=""):
         for item in self.tree.get_children(parent):
@@ -343,15 +357,22 @@ class Window:
         if not force and self.version == version:
             return
         sessions = self.history.sessions()
-        ids = [s["session"] for s in sessions]
-        self.combo["values"] = [f"{s['title'] or s['session']}  ·  {s['session'][-8:]}" for s in sessions]
-        if self.requested_session in ids:
-            self.selected_session, self.requested_session = self.requested_session, None
-        if self.selected_session not in ids:
-            self.selected_session = ids[0] if ids else None
-        self.session_ids = ids
-        if self.selected_session:
-            self.combo.current(ids.index(self.selected_session))
+        labels = {s["session"]: f"{s['title'] or s['session']}  ·  {s['session'][-8:]}" for s in sessions}
+        newest = next(iter(labels), None)
+        if self.pinned_session:
+            self.selected_session = self.pinned_session
+        elif self.follow.get() or self.selected_session is None:
+            if self.opened_session and self.live_call_at_open != self.history.latest_live_call():
+                self.opened_session = None
+            self.selected_session = self.opened_session or newest
+        if self.selected_session and self.selected_session not in labels:
+            labels[self.selected_session] = self.selected_session
+        auto = self.t("auto_session")
+        if not self.pinned_session and self.selected_session:
+            auto += " · " + labels[self.selected_session]
+        self.session_ids = [None, *labels]
+        self.combo["values"] = [auto, *labels.values()]
+        self.combo.current(self.session_ids.index(self.pinned_session))
         view_key = (self.selected_session, self.actor.get())
         if self.view_key != view_key:
             self.unseen.clear()
@@ -394,7 +415,7 @@ class Window:
             self.unseen.update(k for k, v in latest.items() if self.rows.get(k) != v)
         self.rows, self.version = latest, version
         if self.follow.get():
-            self.go_latest()
+            self.tree.yview_moveto(1)
         else:
             if anchor in latest:
                 order = list(self.visible_ids())
@@ -402,6 +423,14 @@ class Window:
                     self.tree.yview_moveto(order.index(anchor) / len(order))
             if self.unseen:
                 self.jump.configure(text=f"{self.t('jump')} ({len(self.unseen)})")
+                self.jump.grid()
+            elif (
+                newest
+                and not self.pinned_session
+                and not self.opened_session
+                and newest != self.selected_session
+            ):
+                self.jump.configure(text=self.t("jump"))
                 self.jump.grid()
         self.more.state(["!disabled"] if more else ["disabled"])
         self.status.configure(

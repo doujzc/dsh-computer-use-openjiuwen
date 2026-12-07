@@ -229,6 +229,8 @@ window.__ModuleLoader__.load({
     // The composer owns the session and its single frame subscription. A main
     // conversation also supplies a header seat; embedded and blank views may omit it.
     const headers = new Map()
+    // The global plugin page can be opened after the main conversation has unmounted.
+    let lastMainSession = null
     const headerChanges = new EventTarget()
     function subscribeHeaders(update) {
       headerChanges.addEventListener('change', update)
@@ -238,6 +240,7 @@ window.__ModuleLoader__.load({
       const ref = React.useRef(null)
       React.useLayoutEffect(() => {
         const node = ref.current
+        if (sessionId) lastMainSession = sessionId
         headers.set(sessionId, node)
         headerChanges.dispatchEvent(new Event('change'))
         return () => {
@@ -689,7 +692,7 @@ window.__ModuleLoader__.load({
       const [monitorError, setMonitorError] = React.useState('')
       const openMonitor = async () => {
         try {
-          await api('monitor', { session: sessionId ?? null, language: t('monitorLanguage') })
+          await api('monitor', { session: sessionId ?? lastMainSession, language: t('monitorLanguage') })
           setMonitorError('')
         } catch (e) { setMonitorError(e.message) }
       }

@@ -12,7 +12,7 @@ const git = { source: 'git', repository: 'https://example.org/owner/sdk.git', br
 const builtin = { mode: 'builtin', repository: git.repository, branch: git.branch, commit: 'abcd'.repeat(10),
   directory: 'release-a', driver: '/sdk/driver' }
 
-async function settings(t, { status = {}, routes = {}, sessionId } = {}) {
+async function settings(t, { status = {}, routes = {}, sessionId, lastMainSession } = {}) {
   const dom = new JSDOM('<div id="settings"></div>', { url: 'http://localhost', runScripts: 'outside-only' })
   const { window } = dom, doc = window.document
   const globals = new Map()
@@ -52,6 +52,7 @@ async function settings(t, { status = {}, routes = {}, sessionId } = {}) {
     }
   })
   const translate = (key, vars = {}) => strings[key]?.replace(/\{(\w+)\}/g, (_, name) => vars[name]) ?? key
+  if (lastMainSession) await act(async () => root.render(h(slots.get('conversation.session.header.utilities'), { sessionId: lastMainSession })))
   await act(async () => root.render(h(slots.get('plugins.bundle.config'), { t: translate, sessionId })))
   const label = (selector, value) => Array.from(doc.querySelectorAll(selector)).find(node => node.textContent.trim() === value)
   const click = async node => { assert.ok(node, 'Control should exist'); await act(async () => node.click()) }
@@ -89,6 +90,13 @@ test('Debug opens the standalone monitor directly for the current conversation e
   await ui.click(ui.button('Open operation monitor'))
   assert.deepEqual(ui.calls.map(entry => entry.route), ['status', 'monitor'])
   assert.deepEqual(ui.calls[1].body, { session: 'chat-a', language: 'en' })
+})
+
+test('global plugin settings open the monitor on the conversation the user just viewed', async t => {
+  const ui = await settings(t, { lastMainSession: 'new-chat', routes: { monitor: () => ({ ok: true }) } })
+  await ui.disclosure('Debug')
+  await ui.click(ui.button('Open operation monitor'))
+  assert.equal(ui.calls.at(-1).body.session, 'new-chat')
 })
 
 test('switching from a saved local source to Git fills and checks the public GitHub develop branch', async t => {
