@@ -1,4 +1,6 @@
+bin/
+desktop.py
+LICENSE-uv
 node_modules/
-__pycache__/
-*.tgz
 dist/
+__pycache__/

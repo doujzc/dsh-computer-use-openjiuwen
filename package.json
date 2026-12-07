@@ -1,7 +1,7 @@
 {
   "name": "dsh-openjiuwen-computer-use",
-  "version": "0.5.1",
-  "description": "Computer Use for DeepSeek Harness with a pinned desktop SDK, live picture-in-picture and developer settings.",
+  "version": "0.6.0",
+  "description": "Operate local desktop applications from DeepSeek Harness with a conversation picture-in-picture preview.",
   "type": "module",
   "main": "./host.js",
   "exports": {
@@ -13,31 +13,22 @@
   "files": [
     "host.js",
     "sessions.js",
-    "runtime-host.js",
-    "health.js",
-    "health_probe.py",
-    "decisions.js",
-    "compile.js",
-    "compile_bridge.py",
     "preview.js",
-    "monitor.js",
-    "monitor.sql",
-    "monitor_window.py",
     "client.js",
-    "runtime*.py",
-    "probe.py",
-    "sdk_worker/sitecustomize.py",
-    "sdk_worker/monitor_capture.py",
-    "runtime-release.json",
+    "bin/",
+    "desktop.py",
     "builtin-tools.json",
+    "LICENSE-uv",
     "cordis.patch.yml",
+    "locale/*.json",
     "README.md",
+    "LICENSE",
     "THIRD_PARTY_NOTICES.md",
-    "licenses/",
-    "locale/*.json"
+    "licenses/"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js && uv run --isolated --python 3.12 --with \"pillow>=12.3,<13\" python -m unittest discover -s test"
+    "test": "node --test test/*.test.js",
+    "prepack": "node scripts/prepack.js"
   },
   "dsh": {
     "bundle": {
@@ -50,7 +41,7 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-primitives",
         "@deepseek-ai/dsh-client-locale"
       ]
     }

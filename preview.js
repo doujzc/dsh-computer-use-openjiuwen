@@ -25,36 +25,8 @@ async function readNativeFrames(client, signal, show) {
   } finally { lines.close(); input.destroy() }
 }
 
-// The first record on this feed is the SDK's retained snapshot. Even a newly
-// opened viewer can receive the previous application's last image there.
-export async function firstFreshNativeFrame(client, expectedName, signal) {
-  let sequence, generation, image
-  await readNativeFrames(client, signal, frame => {
-    if (!Number.isSafeInteger(frame.sequence) || !Number.isSafeInteger(frame.generation)) return
-    if (sequence === undefined) {
-      sequence = frame.sequence
-      generation = frame.generation
-      return
-    }
-    if (frame.sequence <= sequence || frame.generation < generation) return
-    sequence = frame.sequence
-    generation = frame.generation
-    if (frame.available !== true || !frame.image || typeof frame.name !== 'string') return
-    if (frame.name.normalize('NFC') !== expectedName.normalize('NFC')) return
-    image = frame.image
-    return false
-  })
-  signal.throwIfAborted()
-  if (!image) throw new Error('No new live frame from the selected application')
-  return image
-}
-
 export class Previews {
   #channels = new Map()
-
-  lastSourceName(key) {
-    return this.#channels.get(key)?.active?.image?.name || ''
-  }
 
   #channel(key) {
     let channel = this.#channels.get(key)
