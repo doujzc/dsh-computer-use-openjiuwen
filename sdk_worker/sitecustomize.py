@@ -1,4 +1,4 @@
-"""Select the SwiftPM executable in MCP workers of SDKs that only resolve an app bundle."""
+"""Install the plugin's optional observers inside its own SDK worker."""
 
 import os
 import sys
@@ -9,7 +9,8 @@ def configure_worker():
     if sys.orig_argv[1:3] != ["-m", "computer_use_mcp.runtime"]:
         return
     driver = os.environ.pop("DSH_COMPUTER_USE_DRIVER", None)
-    if not driver:
+    monitor = os.environ.pop("DSH_COMPUTER_USE_MONITOR", None)
+    if not (driver or monitor):
         return
     # Child programs started by tool code keep the host's original module search path.
     own_directory = str(Path(__file__).resolve().parent)
@@ -18,6 +19,15 @@ def configure_worker():
         os.environ["PYTHONPATH"] = os.pathsep.join(paths)
     else:
         del os.environ["PYTHONPATH"]
+
+    if monitor:
+        try:
+            from monitor_capture import install
+            install(monitor, os.environ["DSH_OPENJIUWEN_OWNER"])
+        except Exception as error:  # noqa: BLE001 - a broken observer must not stop an SDK worker
+            print(f"Computer Use monitor unavailable: {type(error).__name__}", file=sys.stderr)
+    if not driver:
+        return
 
     try:
         from computer_use import paths as sdk_paths

@@ -63,7 +63,7 @@ class ParentDriverTest(unittest.TestCase):
         driver = self.build_driver("os_adapter/macos/.build/release")
         worker = json.loads(self.launch("serve").stdout)
         self.assertEqual(worker["driver"], driver)
-        self.assertEqual(Path(worker["hook"]).resolve(), RUNTIME.parent / "macos_worker/sitecustomize.py")
+        self.assertEqual(Path(worker["hook"]).resolve(), RUNTIME.parent / "sdk_worker/sitecustomize.py")
         self.assertEqual(worker["path"], str(self.checkout / "original-path"))
         self.assertEqual(json.loads(self.launch("permissions").stdout)["driver"], driver)
 
@@ -71,7 +71,7 @@ class ParentDriverTest(unittest.TestCase):
         driver = self.build_driver("parent")
         worker = json.loads(self.launch("serve").stdout)
         self.assertEqual(worker["driver"], driver)
-        self.assertNotEqual(worker["hook"], str(RUNTIME.parent / "macos_worker/sitecustomize.py"))
+        self.assertNotEqual(worker["hook"], str(RUNTIME.parent / "sdk_worker/sitecustomize.py"))
         self.assertEqual(json.loads(self.launch("permissions").stdout)["driver"], driver)
 
     def test_missing_standalone_product_reports_rebuild_even_when_app_exists(self):

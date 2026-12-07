@@ -13,7 +13,7 @@
 也可使用桌面版随附的 DSH CLI 安装。首次打开桌面版以初始化配置，退出桌面版后运行以下命令，再重新打开。
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0.4.3.tgz
+dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0.5.0.tgz
 ```
 
 ## 对话画中画
@@ -26,6 +26,7 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0
 
 | 功能 | 使用方式 |
 | --- | --- |
+| 操作监控台 | 点击 **打开操作监控台**，在独立窗口中按会话查看 `computer_use` 的历史和实时操作。可筛选主 Agent 或 Decisions，选中一行查看提交的代码、目标、选择和回执。向上滚动可停留在历史位置，点击 **回到最新** 恢复跟随。 |
 | 从 Git 安装 | 默认使用 GitHub 公共仓 `openjiuwen-ai/computer-use` 的 `develop` 分支，也可填写其他仓库和分支。**检查更新** 比较分支提交，**同步并更新** 构建并验证后切换。 |
 | 从本地安装 | 输入 SDK 源码目录。安装使用当前文件内容，包括 Git 工作树中已修改和新增的源码。可再次检查和安装本地改动。 |
 | 查看与还原 | 源码区域下方显示生效来源、提交或本地内容指纹、实际驱动和构建进度。**还原内置版本** 使所有对话重新使用该插件锁定的发行版。切换后会话会从新的 Python 命名空间开始。现有开发版插件升级后可从此处还原。 |
@@ -33,6 +34,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-openjiuwen-computer-use-0
 | 重置 SDK | SDK 卡住或崩溃时，点击 **重置 SDK** 结束本插件的 SDK 会话并清理其残留进程。保留当前 SDK、模型配置和已编译方法，下一次调用重新启动。 |
 | Decisions | 安装提供 Decisions 的 SDK 后可配置模型、接口和密钥并启用。 |
 | Compile | 安装提供 Compile 的 SDK 后可启用任务编译，查看并管理已编译的包和方法。 |
+
+监控台关闭期间仍记录操作。记录保存在本机 `DSH_HOME/openjiuwen-computer-use/monitor/`，包括调用代码和文字结果。升级前的会话从 DSH 历史恢复工具调用及已有结果。逐步操作和 Decisions 归属从安装此版本后开始记录。
 
 源码构建需要 Git、uv、Rust 和相应的原生工具链。Mac 需要支持该 SDK 的 Swift/Xcode 工具链，Windows 需要 Visual Studio C++ 工具链和 Windows SDK。构建记录位于 `DSH_HOME/openjiuwen-computer-use/sync.log`，`DSH_HOME` 默认是 `~/.dsh`。[上游源码构建说明](https://gitcode.com/openJiuwen/computer-use/blob/49d06e277d0cd0a2dfad8be67909285e927238d0/docs/build-from-source.md)
 

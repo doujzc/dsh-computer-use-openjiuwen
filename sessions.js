@@ -27,7 +27,7 @@ async function clean(root, token, python, checkoutPython) {
     { windowsHide: true, env: scrubbedParentEnv() })
 }
 
-async function connect(checkout, key, previews, decisions, { root, python: recovery, adopt }) {
+async function connect(checkout, key, previews, decisions, { root, python: recovery, adopt, monitor }) {
   const client = new Client({ name: metadata.name, version: metadata.version }, {
     capabilities: { experimental: { 'computer-use-preview': { version: 2 } } },
   })
@@ -40,11 +40,12 @@ async function connect(checkout, key, previews, decisions, { root, python: recov
     command: python,
     args: ['-I', ownerScript, 'serve', root, token, runtimeScript, 'serve', checkout],
     cwd: checkout,
-    env: { ...decisionsEnvironment(scrubbedParentEnv(), decisions), COMPUTER_USE_PREVIEW_LOCAL_MEDIA: '1', DSH_OPENJIUWEN_OWNER: token },
+    env: { ...decisionsEnvironment(scrubbedParentEnv(), decisions), COMPUTER_USE_PREVIEW_LOCAL_MEDIA: '1', DSH_OPENJIUWEN_OWNER: token,
+      ...(monitor && typeof key === 'string' ? { DSH_COMPUTER_USE_MONITOR: monitor.path } : {}) },
     stderr: 'inherit',
   })
   let stopping
-  const connection = { client, closed: false, stop() {
+  const connection = { client, token, closed: false, stop() {
     return stopping ??= Promise.all([transport.close(), clean(root, token, recovery, python)])
   } }
   // Reset can stop discovery/initialize even before MCP connect() has returned.
@@ -87,6 +88,7 @@ export class Sessions {
     if (typeof options === 'function') options = { open: options }
     this.root = options?.root
     this.python = options?.python
+    this.monitor = options?.monitor
     this.open = options?.open ?? connect
   }
 
@@ -114,7 +116,7 @@ export class Sessions {
         const adopt = connection => { entry.connection = connection }
         let connection
         try {
-          connection = await this.open(checkout, key, this.previews, decisions, { root: this.root, python: this.python, adopt })
+          connection = await this.open(checkout, key, this.previews, decisions, { root: this.root, python: this.python, adopt, monitor: this.monitor })
         } catch (error) {
           entry.connection = null
           throw error
@@ -129,7 +131,7 @@ export class Sessions {
       }
       active.throwIfAborted()
       invoked = true
-      return invoke({ key, client: entry.connection.client, signal: active })
+      return invoke({ key, client: entry.connection.client, token: entry.connection.token, signal: active })
     })
     // A caller may cancel while queued. Its place in the queue remains ordered until
     // the previous call settles or a reset detaches the entire old generation.
@@ -140,15 +142,20 @@ export class Sessions {
     })
   }
 
-  call(key, checkout, tool, args, signal, decisions) {
-    return this.#run(key, checkout, signal, decisions, async ({ client, signal }) => {
+  call(key, checkout, tool, args, signal, decisions, record) {
+    return this.#run(key, checkout, signal, decisions, async ({ client, signal, token }) => {
       if (tool.name === 'computer_use_reset') this.previews.end(key)
       const view = tool.name === 'computer_use' ? this.previews.begin(key, client, args.title) : null
-      const result = await client.callTool(
-        { name: tool.name, arguments: args }, { signal, timeout: 180000, toolDefinition: tool },
-      )
-      this.previews.result(key, view, result)
-      return result
+      this.monitor?.assign(record, token)
+      try {
+        const result = await client.callTool(
+          { name: tool.name, arguments: args }, { signal, timeout: 180000, toolDefinition: tool },
+        )
+        this.previews.result(key, view, result)
+        return result
+      } finally {
+        this.monitor?.unassign(record)
+      }
     })
   }
 

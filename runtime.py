@@ -358,22 +358,25 @@ def launch(checkout, operation):
         from computer_use.paths import native_driver
 
         configured = Path(native_driver()["command"])
-        if os.name == "nt":
+        needs_adapter = False
+        if os.name != "nt":
+            driver, needs_adapter = select_macos_driver(checkout, configured)
             if operation == "permissions":
-                return subprocess.call([str(configured), "--check-permissions"])
+                os.execv(driver, [str(driver), "--check-permissions"])
+            if needs_adapter:
+                os.environ["DSH_COMPUTER_USE_DRIVER"] = str(driver)
+        elif operation == "permissions":
+            return subprocess.call([str(configured), "--check-permissions"])
+        if needs_adapter or os.environ.get("DSH_COMPUTER_USE_MONITOR"):
+            adapter = str(Path(__file__).resolve().parent / "sdk_worker")
+            os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [adapter, os.environ.get("PYTHONPATH")]))
+        if os.name == "nt":
             # Windows exec starts a different process. Run the SDK entry point
             # in this interpreter so the stdio server owns its checkout lease.
             from importlib.metadata import entry_points
             sys.argv = ["computer-use-mcp"]
             return entry_points(group="console_scripts")["computer-use-mcp"].load()()
 
-        driver, needs_adapter = select_macos_driver(checkout, configured)
-        if operation == "permissions":
-            os.execv(driver, [str(driver), "--check-permissions"])
-        if needs_adapter:
-            adapter = str(Path(__file__).resolve().parent / "macos_worker")
-            os.environ["DSH_COMPUTER_USE_DRIVER"] = str(driver)
-            os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [adapter, os.environ.get("PYTHONPATH")]))
         program = venv_command(checkout, "computer-use-mcp")
         if program.is_file():
             os.execv(program, [str(program)])

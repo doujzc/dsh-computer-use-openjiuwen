@@ -11,6 +11,7 @@ import pin from './runtime-release.json' with { type: 'json' }
 import { compiler, invokeModel, textResult } from './compile.js'
 import { loadConfig, publicConfig, saveConfig } from './decisions.js'
 import { runDiagnostics } from './health.js'
+import { OperationMonitor } from './monitor.js'
 import { RuntimeInstaller, sourceSettings } from './runtime-host.js'
 import { Sessions, checkoutPython, runtimeScript } from './sessions.js'
 
@@ -40,7 +41,13 @@ export function apply(ctx) {
   const root = resolve(process.env.DSH_HOME || join(homedir(), '.dsh'), name)
   mkdirSync(root, { recursive: true, mode: 0o700 })
   const installer = new RuntimeInstaller(root)
-  const sessions = new Sessions({ root, python: installer.python })
+  const monitor = new OperationMonitor(root, installer.python, error => ctx.logger?.warn('Operation monitor: ' + error.message))
+  const sessions = new Sessions({ root, python: installer.python, monitor })
+  let historyStore
+  ctx.inject(['sessionPersistence'], scope => {
+    historyStore = scope.sessionPersistence
+    scope.on?.('dispose', () => { if (historyStore === scope.sessionPersistence) historyStore = undefined })
+  })
   const prefsFile = join(root, 'compile.json'), modelFile = join(root, 'decisions.json')
   const library = join(homedir(), '.computer-use', 'agent', 'compile')
   let prefs = readJson(prefsFile, { enabled: false, hidden: [], packages: [] })
@@ -98,14 +105,21 @@ export function apply(ctx) {
       name: tool.name, rawName: tool.name, description: tool.description,
       inputSchema: tool.inputSchema, outputSchema: tool.outputSchema,
       call: async (args, execution) => {
-        const directory = await ready(execution.signal)
-        const current = active.tools.find(item => item.name === tool.name)
-        if (!current) throw new Error('The selected SDK no longer provides ' + tool.name)
         const key = execution.agent?.session.id ?? standalone
-        const turn = turns.get(key)
-        const result = await sessions.call(key, directory, current, args, execution.signal, supported.decisions ? model : undefined)
-        if (turn && turns.get(key) === turn && tool.name === 'computer_use') turn.calls.push({ args, raw: textResult(result) })
-        return result
+        const record = tool.name === 'computer_use' ? monitor.begin(key, execution.callId, args) : undefined
+        try {
+          const directory = await ready(execution.signal)
+          const current = active.tools.find(item => item.name === tool.name)
+          if (!current) throw new Error('The selected SDK no longer provides ' + tool.name)
+          const turn = turns.get(key)
+          const result = await sessions.call(key, directory, current, args, execution.signal, supported.decisions ? model : undefined, record)
+          monitor.finish(record, result)
+          if (turn && turns.get(key) === turn && tool.name === 'computer_use') turn.calls.push({ args, raw: textResult(result) })
+          return result
+        } catch (error) {
+          monitor.finish(record, null, error)
+          throw error
+        }
       },
     }))
     if (compileEnabled) {
@@ -203,6 +217,11 @@ export function apply(ctx) {
       install(settings).catch(warn)
       return Response.json(status(), { status: 202 })
     }
+    post('monitor', async body => {
+      await monitor.show(typeof body.session === 'string' ? body.session : null, body.language === 'zh' ? 'zh' : 'en')
+      void monitor.history(historyStore)
+      return Response.json({ open: true })
+    })
     post('sync', body => start(sourceSettings(body)))
     post('restore', () => start({ source: 'builtin' }))
     post('check', async (body, signal) => {
@@ -286,5 +305,6 @@ export function apply(ctx) {
     for (const remove of registrations) remove()
     await transition.catch(() => {})
     await sessions.close()
+    await monitor.close()
   })
 }

@@ -15,6 +15,8 @@ window.__ModuleLoader__.load({
     const buildSteps = ['fetch', 'install', 'build', 'verify']
     const copy = {
       en: {
+        monitor: 'Open operation monitor',
+        monitorLanguage: 'en',
         compileOn: 'Enable Compile', packages: 'Compiled packages', refreshPackages: 'Refresh', noPackages: 'No published methods',
         sourceTitle: 'Install from source', sourceScope: 'The installed SDK is used in every conversation.',
         sourceType: 'Source', git: 'Git repository', local: 'Local working tree', path: 'Working tree path', localHint: 'Includes current uncommitted changes.',
@@ -52,6 +54,8 @@ window.__ModuleLoader__.load({
         accessibility: 'Accessibility', screenCapture: 'Screen Recording', log: 'Build log', retry: 'Retry',
       },
       zh: {
+        monitor: '打开操作监控台',
+        monitorLanguage: 'zh',
         compileOn: '启用 Compile', packages: '已编译的包', refreshPackages: '刷新', noPackages: '暂无已发布方法',
         sourceTitle: '从源码安装', sourceScope: '安装后，所有对话都会使用这个 SDK。',
         sourceType: '源码来源', git: 'Git 仓库', local: '本地工作树', path: '工作树路径', localHint: '使用当前工作树，包含未提交修改。',
@@ -682,6 +686,13 @@ window.__ModuleLoader__.load({
     }
 
     function DebugPanel({ visible, sessionId, t }) {
+      const [monitorError, setMonitorError] = React.useState('')
+      const openMonitor = async () => {
+        try {
+          await api('monitor', { session: sessionId ?? null, language: t('monitorLanguage') })
+          setMonitorError('')
+        } catch (e) { setMonitorError(e.message) }
+      }
       const [state, setState] = React.useState(null)
       const [preparing, setPreparing] = React.useState(false)
       const [error, setError] = React.useState('')
@@ -705,6 +716,9 @@ window.__ModuleLoader__.load({
       const active = state?.active
       const key = active && [active.mode, active.directory, active.fingerprint || active.commit].join('/')
       return h('div', { className: 'ojcu-body' },
+        h('section', { className: 'ojcu-section' },
+          h('div', { className: 'ojcu-actions' }, h(Button, { type: 'button', variant: 'outline', onClick: openMonitor }, t('monitor'))),
+          monitorError && h('span', { role: 'alert', className: 'ojcu-error' }, monitorError)),
         error && h('div', { className: 'ojcu-error', role: 'alert' }, error,
           h(Button, { size: 'sm', variant: 'outline', onClick: refresh }, t('retry'))),
         !state && !error && h('span', { role: 'status' }, t('loading')),

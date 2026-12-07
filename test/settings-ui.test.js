@@ -83,6 +83,14 @@ test('Debug stays collapsed and only reads status when opened, including on a Co
   assert.ok(ui.doc.querySelector('dd')?.textContent)
 })
 
+test('Debug opens the standalone monitor directly for the current conversation even before an SDK is installed', async t => {
+  const ui = await settings(t, { sessionId: 'chat-a', status: { active: null }, routes: { monitor: () => ({ ok: true }) } })
+  await ui.disclosure('Debug')
+  await ui.click(ui.button('Open operation monitor'))
+  assert.deepEqual(ui.calls.map(entry => entry.route), ['status', 'monitor'])
+  assert.deepEqual(ui.calls[1].body, { session: 'chat-a', language: 'en' })
+})
+
 test('switching from a saved local source to Git fills and checks the public GitHub develop branch', async t => {
   const ui = await settings(t, { status: { settings: { source: 'local', path: '/work/sdk' } },
     routes: { check: () => ({ comparison: 'available' }) } })
