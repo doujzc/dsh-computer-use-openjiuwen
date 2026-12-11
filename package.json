@@ -1,8 +1,9 @@
 {
   "name": "dsh-openjiuwen-computer-use",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Operate local desktop applications from DeepSeek Harness with a conversation picture-in-picture preview.",
   "type": "module",
+  "icon": "./logo.webp",
   "main": "./host.js",
   "exports": {
     ".": "./host.js",
@@ -11,6 +12,7 @@
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
+    "logo.webp",
     "host.js",
     "sessions.js",
     "preview.js",
